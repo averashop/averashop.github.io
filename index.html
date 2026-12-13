@@ -2,7 +2,7 @@
 <html lang="bn">
 <head>
 <meta charset="utf-8">
-<title>দোকান হিসাব ও স্টক অডিট</title>
+<title>Avera Shop — হিসাব ও স্টক অডিট</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f3f5f1;--card:#fff;--ink:#1d2a24;--mute:#66736c;--line:#dde3dd;--brand:#1f6f54;--brand2:#e6f2ec;--bad:#b3261e;--good:#17713f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -37,10 +37,10 @@ tfoot td{font-weight:700;background:var(--brand2)}
 </style>
 </head>
 <body>
-<header style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>দোকান হিসাব ও স্টক অডিট</span><span style="font-size:13px"><span id="st"></span> <button class="g" style="color:inherit;border-color:#fff8" onclick="firebase.auth().signOut()">লগআউট</button></span></header>
+<header style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Avera Shop — হিসাব ও স্টক অডিট</span><span style="font-size:13px"><span id="st"></span> <button class="g" style="color:inherit;border-color:#fff8" onclick="firebase.auth().signOut()">লগআউট</button></span></header>
 <nav id="nav"></nav>
 <main id="app"></main>
-<div id="lg" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:80;align-items:center;justify-content:center;padding:16px"><div class="card" style="width:100%;max-width:340px;margin:0"><h2>লগইন</h2><p class="mute">আপনার দোকানের Firebase-এ তৈরি ইমেইল ও পাসওয়ার্ড দিয়ে ঢুকুন।</p>
+<div id="lg" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:80;align-items:center;justify-content:center;padding:16px"><div class="card" style="width:100%;max-width:340px;margin:0"><h2>লগইন</h2><p class="mute">Avera Shop-এর ইমেইল ও পাসওয়ার্ড দিয়ে ঢুকুন।</p>
 <label>ইমেইল<input id="le" type="email" autocomplete="username"></label><label style="margin-top:8px">পাসওয়ার্ড<input id="lp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></label>
 <p id="lm" class="mute" style="color:var(--bad)"></p><button class="b" onclick="doLogin()">প্রবেশ করুন</button></div></div>
 <div id="ov" style="display:none;position:fixed;inset:0;background:#0007;z-index:50;align-items:center;justify-content:center;padding:16px"><div class="card" style="max-width:340px;margin:0"><p id="ovm" style="margin-top:0"></p><div class="row"><button class="b" id="ovy">হ্যাঁ</button><button class="g" onclick="document.getElementById('ov').style.display='none'">না</button></div></div></div>
@@ -52,7 +52,7 @@ tfoot td{font-weight:700;background:var(--brand2)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-const COL='dokanhisab',KEYS={products:'a',purchases:'a',daily:'a',audit:'o',fixed:'o',hist:'o'};
+const COL='averashop',KEYS={products:'a',purchases:'a',daily:'a',audit:'o',fixed:'o',hist:'o'};
 let S={products:[],purchases:[],daily:[],audit:{},fixed:{},hist:{}},ROLE=null,db,READY={},LAST={},UNSUB=[];
 const allReady=()=>Object.keys(KEYS).every(k=>READY[k]);
 function save(){
@@ -91,7 +91,7 @@ function startApp(){
   firebase.auth().onAuthStateChanged(async u=>{
     UNSUB.forEach(f=>f());UNSUB=[];READY={};
     if(!u){showLogin(true);return}
-    try{const r=await db.collection('dokan_roles').doc(u.uid).get();ROLE=r.exists?r.data().role:null}catch(e){ROLE=null}
+    try{const r=await db.collection('averashop_roles').doc(u.uid).get();ROLE=r.exists?r.data().role:null}catch(e){ROLE=null}
     if(!ROLE){showLogin(true,'এই অ্যাকাউন্টের অনুমতি নেই (role পাওয়া যায়নি)');return}
     showLogin(false);if(ROLE!=='admin')tab='d';listen();nav();
   });

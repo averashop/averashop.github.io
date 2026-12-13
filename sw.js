@@ -1,6 +1,6 @@
-// দোকান হিসাব — অফলাইনে চালানোর জন্য। নিজের ফাইল network-first, Firebase/CDN স্ক্রিপ্ট ক্যাশে রাখা হয়।
+// Avera Shop — অফলাইনে চালানোর জন্য। নিজের ফাইল network-first, Firebase/CDN স্ক্রিপ্ট ক্যাশে রাখা হয়।
 // Firestore-এর ডেটা (firestore.googleapis.com) কখনো ক্যাশ করা হয় না; অফলাইন ডেটা Firestore নিজেই ব্রাউজারে রাখে।
-const CACHE = 'dokan-hisab-v1';
+const CACHE = 'avera-shop-v1';
 const SHELL = ['./', 'index.html', 'firebase-config.js', 'manifest.json', 'icon-192.png', 'icon-512.png',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js',

@@ -1,12 +1,12 @@
-# দোকান হিসাব ও স্টক অডিট (অনলাইন + অফলাইন) — আলাদা Firebase প্রজেক্টে
+# Avera Shop — হিসাব ও স্টক অডিট (অনলাইন + অফলাইন) — আলাদা Firebase প্রজেক্টে
 
 ## ১. Firebase প্রজেক্ট বানান
-1. console.firebase.google.com → "Add project" → নাম দিন (যেমন dokan-hisab) → তৈরি করুন (Analytics বন্ধ রাখলেও চলবে)।
+1. console.firebase.google.com → "Add project" → নাম দিন (যেমন avera-shop) → তৈরি করুন (Analytics বন্ধ রাখলেও চলবে)।
 2. **Authentication** → Get started → Sign-in method → **Email/Password** চালু করুন।
 3. **Authentication → Users → Add user** দিয়ে প্রতিটি ব্যবহারকারীর ইমেইল ও পাসওয়ার্ড বানান। প্রতিজনের **User UID** কপি করে রাখুন।
 4. **Firestore Database** → Create database → Production mode → কাছের লোকেশন (যেমন asia-south1) বেছে নিন।
-5. Firestore-এ কালেকশন `dokan_roles` বানান। প্রতিজনের UID-কে Document ID করে একটি ফিল্ড দিন: `role` (string) = `admin` অথবা `manager`।
-6. **Rules** ট্যাবে `FIREBASE-RULES-DOKAN.txt`-এর নিয়মগুলো বসিয়ে Publish করুন।
+5. Firestore-এ কালেকশন `averashop_roles` বানান। প্রতিজনের UID-কে Document ID করে একটি ফিল্ড দিন: `role` (string) = `admin` অথবা `manager`।
+6. **Rules** ট্যাবে `FIREBASE-RULES-AVERASHOP.txt`-এর নিয়মগুলো বসিয়ে Publish করুন।
 7. **Project settings → Your apps → Web (</>)** → অ্যাপ রেজিস্টার করে কনফিগ কপি করুন এবং `firebase-config.js`-এ বসান।
 
 ## ২. সাইটে তুলুন
