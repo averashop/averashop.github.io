@@ -1,0 +1,25 @@
+দোকান হিসাব — Firestore Rules (নতুন Firebase প্রজেক্টের জন্য, সম্পূর্ণ)
+=====================================================================
+Firebase Console → Firestore Database → Rules ট্যাবে আগের লেখা মুছে পুরোটা এটা বসিয়ে Publish করুন:
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function rolePath() { return /databases/$(database)/documents/dokan_roles/$(request.auth.uid); }
+    function role() { return signedIn() && exists(rolePath()) ? get(rolePath()).data.role : null; }
+
+    // ভূমিকা: অ্যাপ শুধু নিজের ভূমিকা পড়তে পারে; বদলানো যায় কেবল Console থেকে।
+    match /dokan_roles/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    // দোকানের ডেটা: অ্যাডমিন সব পড়ে-লেখে; ম্যানেজার সব পড়ে, শুধু 'daily' লেখে।
+    match /dokanhisab/{doc} {
+      allow read: if role() == 'admin' || role() == 'manager';
+      allow write: if role() == 'admin' || (role() == 'manager' && doc == 'daily');
+    }
+  }
+}
