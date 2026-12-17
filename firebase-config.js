@@ -1,3 +1,4 @@
+// Avera Shop — Firebase কনফিগারেশন (ওয়েব অ্যাপের কনফিগ গোপন কিছু নয়; ডেটার নিরাপত্তা আসে লগইন ও Firestore Rules থেকে)
 const firebaseConfig = {
   apiKey: "AIzaSyAjOn99FaSoi_1BxaGNmmyMfIUzdfT78FE",
   authDomain: "avera-shop.firebaseapp.com",

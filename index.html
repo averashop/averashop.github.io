@@ -37,15 +37,17 @@ tfoot td{font-weight:700;background:var(--brand2)}
 </style>
 </head>
 <body>
-<header style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Avera Shop — হিসাব ও স্টক অডিট</span><span style="font-size:13px"><span id="st"></span> <button class="g" style="color:inherit;border-color:#fff8" onclick="firebase.auth().signOut()">লগআউট</button></span></header>
+<header style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Avera Shop — হিসাব ও স্টক অডিট <small id="ver" style="opacity:.85;font-size:11px;font-weight:400"></small></span><span style="font-size:13px"><span id="st"></span> <button id="ib" class="g" style="display:none;color:inherit;border-color:#fff8" onclick="doInstall()">📲 ইনস্টল</button> <button class="g" style="color:inherit;border-color:#fff8" onclick="firebase.auth().signOut()">লগআউট</button></span></header>
 <nav id="nav"></nav>
 <main id="app"></main>
-<div id="lg" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:80;align-items:center;justify-content:center;padding:16px"><div class="card" style="width:100%;max-width:340px;margin:0"><h2>লগইন</h2><p class="mute">Avera Shop-এর ইমেইল ও পাসওয়ার্ড দিয়ে ঢুকুন।</p>
+<div id="lg" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:80;align-items:center;justify-content:center;padding:16px"><div class="card" style="width:100%;max-width:340px;margin:0"><h2>লগইন</h2><p class="mute" id="lv" style="margin:0 0 6px"></p><p class="mute">Avera Shop-এর ইমেইল ও পাসওয়ার্ড দিয়ে ঢুকুন।</p>
 <label>ইমেইল<input id="le" type="email" autocomplete="username"></label><label style="margin-top:8px">পাসওয়ার্ড<input id="lp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></label>
 <p id="lm" class="mute" style="color:var(--bad)"></p><button class="b" onclick="doLogin()">প্রবেশ করুন</button></div></div>
 <div id="ov" style="display:none;position:fixed;inset:0;background:#0007;z-index:50;align-items:center;justify-content:center;padding:16px"><div class="card" style="max-width:340px;margin:0"><p id="ovm" style="margin-top:0"></p><div class="row"><button class="b" id="ovy">হ্যাঁ</button><button class="g" onclick="document.getElementById('ov').style.display='none'">না</button></div></div></div>
 <div id="tt" style="display:none;position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60;max-width:460px;margin:0 auto;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:10px;font-size:14px"></div>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1f6f54">
+<link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Avera Shop">
+<script>var DIP=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();DIP=e;var b=document.getElementById('ib');if(b)b.style.display='';});</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -75,15 +77,23 @@ function listen(){
     if(allReady()&&!/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName||''))keep(()=>{});
   },e=>toast('সংযোগ ত্রুটি: '+e.message))));
 }
+const isStandalone=()=>window.matchMedia&&matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+function showIb(){const b=document.getElementById('ib');if(!b||isStandalone())return;if(DIP||/iphone|ipad|ipod/i.test(navigator.userAgent))b.style.display=''}
+function doInstall(){
+  if(DIP){DIP.prompt();DIP.userChoice.then(()=>{DIP=null;document.getElementById('ib').style.display='none'})}
+  else toast('iPhone/iPad: Safari-তে নিচের Share (⬆) বোতাম → "Add to Home Screen" চাপুন।');
+}
 function setSt(){const el=document.getElementById('st');if(el)el.textContent=navigator.onLine?'🟢 অনলাইন':'🟠 অফলাইন (ইন্টারনেট এলে নিজে সিঙ্ক হবে)'}
 function showLogin(on,msg){document.getElementById('lg').style.display=on?'flex':'none';document.getElementById('lm').textContent=msg||''}
 function doLogin(){
   firebase.auth().signInWithEmailAndPassword(document.getElementById('le').value.trim(),document.getElementById('lp').value)
     .catch(e=>showLogin(true,'লগইন হয়নি: ইমেইল বা পাসওয়ার্ড ঠিক নয়'));
 }
+const APP_VERSION='1.4.0',APP_DATE='2026-12-17';
 function startApp(){
+  document.getElementById('ver').textContent='v'+APP_VERSION;document.getElementById('lv').textContent='সংস্করণ v'+APP_VERSION+' · '+APP_DATE;
   if(typeof firebaseConfig==='undefined'||/YOUR_|ইয়োর/.test(firebaseConfig.apiKey||'')){document.getElementById('app').innerHTML='<div class="card"><h2>Firebase কনফিগারেশন বসানো হয়নি</h2><p>firebase-config.js ফাইলে আপনার নতুন Firebase প্রজেক্টের মান বসান (README দেখুন)।</p></div>';return}
-  window.addEventListener('online',setSt);window.addEventListener('offline',setSt);setSt();
+  window.addEventListener('online',setSt);window.addEventListener('offline',setSt);setSt();showIb();window.addEventListener('beforeinstallprompt',showIb);window.addEventListener('appinstalled',()=>{DIP=null;const b=document.getElementById('ib');if(b)b.style.display='none'});
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   firebase.initializeApp(firebaseConfig);db=firebase.firestore();
   db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
