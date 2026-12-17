@@ -52,8 +52,8 @@ tfoot td{font-weight:700;background:var(--brand2)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-const COL='averashop',KEYS={products:'a',purchases:'a',daily:'a',audit:'o',fixed:'o',hist:'o'};
-let S={products:[],purchases:[],daily:[],audit:{},fixed:{},hist:{}},ROLE=null,db,READY={},LAST={},UNSUB=[];
+const COL='averashop',KEYS={products:'a',purchases:'a',daily:'a',audit:'o',fixed:'o',hist:'o',waste:'a'};
+let S={products:[],purchases:[],daily:[],audit:{},fixed:{},hist:{},waste:[]},ROLE=null,db,READY={},LAST={},UNSUB=[];
 const allReady=()=>Object.keys(KEYS).every(k=>READY[k]);
 function save(){
   if(!allReady()){toast('ডেটা এখনো লোড হয়নি — ইন্টারনেট চালু করে একটু অপেক্ষা করুন');return false}
@@ -103,7 +103,7 @@ const fmt=n=>(Math.round((+n||0)*100)/100).toLocaleString('bn-BD');
 const cls=n=>n<0?'neg':'pos';
 const CATS=['Grocery','Stationery','Hygiene','Others'],UNITS=['পিস','কেজি','প্যাকেট','বক্স'];
 const cl=()=>[...new Set([...CATS,...S.products.map(p=>p.cat)])],ul=()=>[...new Set([...UNITS,...S.products.map(p=>p.unit)])];
-const TABS=[['p','পণ্য ও রেট'],['s','স্টক-ইন'],['d','দৈনিক ক্যাশ'],['a','মাসিক অডিট'],['r','লাভ ও রিপোর্ট'],['c','শুরু থেকে হিসাব']];
+const TABS=[['p','পণ্য ও রেট'],['s','স্টক-ইন'],['d','দৈনিক ক্যাশ'],['a','মাসিক অডিট'],['r','লাভ ও রিপোর্ট'],['c','শুরু থেকে হিসাব'],['w','নষ্ট/ক্ষতি']];
 const today=new Date().toISOString().slice(0,10);
 let tab='p',month=today.slice(0,7),q='',cat='',editId=null;
 const hq=(pid,f)=>Object.keys(S.hist||{}).filter(f).reduce((a,m)=>a+(((S.hist[m]||{})[pid]||{}).q||0),0);
@@ -111,16 +111,16 @@ const prod=id=>S.products.find(p=>p.id===id);
 const bought=(pid,f)=>S.purchases.filter(x=>x.pid===pid&&f(x.date.slice(0,7))).reduce((a,x)=>a+x.qty,0);
 function recalc(p){
   const ks=Object.keys(S.audit).filter(k=>S.audit[k][p.id]!==undefined&&S.audit[k][p.id]!=='').sort(),k=ks.pop();
-  p.stock=k?+S.audit[k][p.id]+bought(p.id,m=>m>k)-hq(p.id,m=>m>k):(+p.init||0)+bought(p.id,()=>true)-hq(p.id,()=>true);
+  p.stock=k?+S.audit[k][p.id]+bought(p.id,m=>m>k)-hq(p.id,m=>m>k)-wq(p.id,m=>m>k):(+p.init||0)+bought(p.id,()=>true)-hq(p.id,()=>true)-wq(p.id,()=>true);
 }
 function opening(p,m){
   const ks=Object.keys(S.audit).filter(k=>k<m&&S.audit[k][p.id]!==undefined&&S.audit[k][p.id]!=='').sort(),k=ks.pop();
-  return k?+S.audit[k][p.id]+bought(p.id,x=>x>k&&x<m)-hq(p.id,x=>x>k&&x<m):(+p.init||0)+bought(p.id,x=>x<m)-hq(p.id,x=>x<m);
+  return k?+S.audit[k][p.id]+bought(p.id,x=>x>k&&x<m)-hq(p.id,x=>x>k&&x<m)-wq(p.id,x=>x>k&&x<m):(+p.init||0)+bought(p.id,x=>x<m)-hq(p.id,x=>x<m)-wq(p.id,x=>x<m);
 }
 function auditRows(m){
   return S.products.map(p=>{
     const op=opening(p,m),add=bought(p.id,x=>x===m),av=op+add,c=(S.audit[m]||{})[p.id],has=c!==undefined&&c!=='';
-    const sold=has?av-c:0;return{p,op,add,av,c,has,sold,sv:sold*p.sell,sc:sold*p.buy,gp:sold*(p.sell-p.buy)};
+    const ws=wq(p.id,x=>x===m),sold=has?av-c-ws:0;return{p,op,add,av,c,has,sold,ws,sv:sold*p.sell,sc:sold*p.buy,gp:sold*(p.sell-p.buy)};
   });
 }
 function dsum(m){
@@ -129,8 +129,8 @@ function dsum(m){
 }
 function nav(){document.getElementById('nav').innerHTML=TABS.filter(t=>ROLE==='admin'||t[0]==='d').map(t=>`<button class="${tab===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('')}
 function go(t){tab=t;render()}
-function render(){nav();document.getElementById('app').innerHTML={p:vP,s:vS,d:vD,a:vA,r:vR,c:vC}[tab]();window.scrollTo(0,0)}
-function keep(fn){const y=window.scrollY;fn();nav();document.getElementById('app').innerHTML={p:vP,s:vS,d:vD,a:vA,r:vR,c:vC}[tab]();window.scrollTo(0,y)}
+function render(){nav();document.getElementById('app').innerHTML={p:vP,s:vS,d:vD,a:vA,r:vR,c:vC,w:vW}[tab]();window.scrollTo(0,0)}
+function keep(fn){const y=window.scrollY;fn();nav();document.getElementById('app').innerHTML={p:vP,s:vS,d:vD,a:vA,r:vR,c:vC,w:vW}[tab]();window.scrollTo(0,y)}
 function filt(){return S.products.filter(p=>(!cat||p.cat===cat)&&(!q||(p.name+p.id).toLowerCase().includes(q.toLowerCase())))}
 const catSel=()=>`<select onchange="cat=this.value;keep(()=>{})"><option value="">সব ক্যাটাগরি</option>${cl().map(c=>`<option ${cat===c?'selected':''}>${c}</option>`).join('')}</select>`;
 const srch=()=>`<input placeholder="নাম বা ID দিয়ে খুঁজুন" value="${esc(q)}" onchange="q=this.value;keep(()=>{})">`;
@@ -159,7 +159,7 @@ function saveP(){
   const name=v('pn').trim();if(!name){toast('পণ্যের নাম দিন');return}
   const d={name,cat:v('pcn').trim()||v('pc'),unit:v('pu'),buy:+v('pb')||0,sell:+v('ps')||0},stock=+v('pk')||0;
   if(editId){const p=prod(editId);Object.assign(p,d);p.init=stock-(p.stock-(p.init||0));
-    const bt=bought(p.id,()=>true);p.init=stock-bt+hq(p.id,()=>true);recalc(p);editId=null}
+    const bt=bought(p.id,()=>true);p.init=stock-bt+hq(p.id,()=>true)+wq(p.id,()=>true);recalc(p);editId=null}
   else{let n=S.products.reduce((a,p)=>Math.max(a,parseInt(p.id.slice(1))||0),0)+1;
     S.products.push({id:'P'+String(n).padStart(3,'0'),...d,init:stock,stock})}
   save();render();
@@ -173,7 +173,7 @@ function impX(f){
     rows.forEach(x=>{
       const id=String(x[0]).trim(),name=String(x[1]).trim();if(!id||!name)return;
       const d={name,cat:String(x[2]).trim()||'Others',unit:String(x[3]).trim()||'পিস',buy:+x[4]||0,sell:+x[5]||0},stock=+x[7]||0,p=prod(id);
-      if(p){Object.assign(p,d);p.init=stock-bought(id,()=>true)+hq(id,()=>true);recalc(p);upd++}
+      if(p){Object.assign(p,d);p.init=stock-bought(id,()=>true)+hq(id,()=>true)+wq(id,()=>true);recalc(p);upd++}
       else{S.products.push({id,...d,init:stock,stock});add++}
     });
     save();render();toast('নতুন '+add+'টি, হালনাগাদ '+upd+'টি পণ্য');
@@ -193,7 +193,7 @@ function impA(f){
       S.hist=hist;
       S.purchases=(b.purchases||[]).map(x=>{const q=(+x.qty||0)+(+x.freeQty||0);return{id:'u'+String(x.id||Math.random()).replace(/\D/g,''),date:x.date,pid:x.productId,qty:q,cost:q?(+x.totalCost||0)/q:0,note:[x.supplier,x.voucherNo].filter(Boolean).join(' · ')}}).filter(x=>x.qty>0&&x.date);
       S.products=b.products.map(p=>({id:p.id,name:p.name,cat:p.category||'Others',unit:p.unit||'পিস',buy:+p.cost||0,sell:+p.retail||0,stock:+p.stock||0,init:0}));
-      S.products.forEach(p=>{p.init=p.stock-bought(p.id,()=>true)+hq(p.id,()=>true);recalc(p)});
+      S.products.forEach(p=>{p.init=p.stock-bought(p.id,()=>true)+hq(p.id,()=>true)+wq(p.id,()=>true);recalc(p)});
       save();render();toast(S.products.length+'টি পণ্য, '+S.purchases.length+'টি ক্রয়, '+Object.keys(hist).length+' মাসের বিক্রির ইতিহাস আনা হয়েছে');
     });
   };
@@ -234,7 +234,7 @@ function delPu(id){ask('এই পারচেজ ডিলিট করবে�
 
 /* ৩. দৈনিক ক্যাশ */
 function vD(){
-  const L=[...S.daily].sort((a,b)=>b.date.localeCompare(a.date));
+  const L=S.daily.filter(x=>x.date.slice(0,7)===month).sort((a,b)=>b.date.localeCompare(a.date));
   const net=x=>(+x.cash||0)+(+x.dig||0)+(+x.dc||0)-(+x.ex||0);
   return `<div class="card"><h2>দৈনিক জমা</h2><div class="grid">
   <label>তারিখ<input id="dd" type="date" value="${today}"></label>
@@ -248,7 +248,7 @@ function vD(){
   <label>খরচের বিবরণ<input id="dnote"></label></div>
   <div class="row"><button class="b" onclick="saveD()">জমা দিন</button></div>
   <p class="mute">নেট ক্যাশ জমা = নগদ + ডিজিটাল + পুরোনো বাকি আদায় − খরচ</p></div>
-  <div class="card"><h2>আগের লগ</h2><div class="sc"><table><tr><th>তারিখ</th><th>সেলসম্যান</th><th class="n">নগদ</th><th class="n">ডিজিটাল</th><th class="n">নতুন বাকি</th><th class="n">বাকি আদায়</th><th class="n">ছাড়</th><th class="n">খরচ</th><th>বিবরণ</th><th class="n">নেট জমা</th><th></th></tr>
+  <div class="card"><h2>আগের লগ</h2><div class="row"><label>মাস<input type="month" value="${month}" onchange="month=this.value;keep(()=>{})"></label><button class="b" onclick="pdfDaily()">দৈনিক লেনদেন সামারি PDF</button></div><div class="sc"><table><tr><th>তারিখ</th><th>সেলসম্যান</th><th class="n">নগদ</th><th class="n">ডিজিটাল</th><th class="n">নতুন বাকি</th><th class="n">বাকি আদায়</th><th class="n">ছাড়</th><th class="n">খরচ</th><th>বিবরণ</th><th class="n">নেট জমা</th><th></th></tr>
   ${L.map(x=>`<tr><td>${x.date}</td><td>${esc(x.who)}</td><td class="n">${fmt(x.cash)}</td><td class="n">${fmt(x.dig)}</td><td class="n">${fmt(x.dg)}</td><td class="n">${fmt(x.dc)}</td><td class="n">${fmt(x.disc)}</td><td class="n">${fmt(x.ex)}</td><td>${esc(x.note)}</td><td class="n"><b>${fmt(net(x))}</b></td><td>${ROLE==='admin'?`<button class="g r" onclick="delD('${x.id}')">ডিলিট</button>`:''}</td></tr>`).join('')||'<tr><td colspan="10" class="mute">এখনো কোনো এন্ট্রি নেই।</td></tr>'}</table></div></div>`;
 }
 function saveD(){
@@ -262,15 +262,95 @@ function vA(){
   const R=auditRows(month),L=R.filter(r=>(!cat||r.p.cat===cat)&&(!q||(r.p.name+r.p.id).toLowerCase().includes(q.toLowerCase())));
   const T=k=>R.reduce((a,r)=>a+r[k],0);
   return `<div class="card"><h2>মাসিক স্টক অডিট</h2><div class="grid"><label>মাস<input type="month" value="${month}" onchange="month=this.value;keep(()=>{})"></label>${srch()}${catSel()}</div>
+  <div class="row"><button class="b" onclick="pdfCount()">Stock Count Sheet PDF (ফাঁকা ঘর)</button><button class="b" onclick="pdfAudit()">স্টক অডিট রিপোর্ট PDF</button></div>
   <p class="mute">প্রতিটি পণ্যের "মাসশেষে অবশিষ্ট স্টক" বসান। ঘর ফাঁকা থাকলে সেই পণ্য হিসাবে ধরা হবে না।</p>
   ${S.hist&&S.hist[month]?`<p class="mute">Avera Mart-এ রেকর্ড করা বিক্রি (এই মাস): পরিমাণ ${fmt(Object.values(S.hist[month]).reduce((a,h)=>a+h.q,0))}, মূল্য ৳ ${fmt(Object.values(S.hist[month]).reduce((a,h)=>a+h.v,0))}</p>`:''}
   ${S.hist?`<div class="row"><button class="b" onclick="fillHist()">আগের মাসগুলোর অবশিষ্ট স্টক ইতিহাস থেকে বসান</button></div>`:''}</div>
-  <div class="card sc"><table><tr><th>পণ্য</th><th class="n">মাসের শুরু</th><th class="n">কেনা</th><th class="n">মোট লভ্য</th><th class="n">অবশিষ্ট (বাস্তব)</th><th class="n">বিক্রিত</th><th class="n">বিক্রয়মূল্য</th><th class="n">COGS</th><th class="n">গ্রস লাভ</th></tr>
-  ${L.map(r=>`<tr><td>${esc(r.p.name)}</td><td class="n">${fmt(r.op)}</td><td class="n">${fmt(r.add)}</td><td class="n">${fmt(r.av)}</td>
+  <div class="card sc"><table><tr><th>পণ্য</th><th class="n">মাসের শুরু</th><th class="n">কেনা</th><th class="n">নষ্ট</th><th class="n">মোট লভ্য</th><th class="n">অবশিষ্ট (বাস্তব)</th><th class="n">বিক্রিত</th><th class="n">বিক্রয়মূল্য</th><th class="n">COGS</th><th class="n">গ্রস লাভ</th></tr>
+  ${L.map(r=>`<tr><td>${esc(r.p.name)}</td><td class="n">${fmt(r.op)}</td><td class="n">${fmt(r.add)}</td><td class="n">${fmt(r.ws)}</td><td class="n">${fmt(r.av)}</td>
   <td class="n"><input type="number" step="any" value="${r.has?r.c:''}" onchange="setC('${r.p.id}',this.value)"></td>
-  <td class="n ${r.has&&r.sold<0?'neg':''}">${r.has?fmt(r.sold):'–'}</td><td class="n">${r.has?fmt(r.sv):'–'}</td><td class="n">${r.has?fmt(r.sc):'–'}</td><td class="n">${r.has?fmt(r.gp):'–'}</td></tr>`).join('')||'<tr><td colspan="9" class="mute">কোনো পণ্য নেই।</td></tr>'}
-  <tfoot><tr><td colspan="5">সর্বমোট (সব পণ্য)</td><td class="n">${fmt(T('sold'))}</td><td class="n">${fmt(T('sv'))}</td><td class="n">${fmt(T('sc'))}</td><td class="n">${fmt(T('gp'))}</td></tr></tfoot></table></div>`;
+  <td class="n ${r.has&&r.sold<0?'neg':''}">${r.has?fmt(r.sold):'–'}</td><td class="n">${r.has?fmt(r.sv):'–'}</td><td class="n">${r.has?fmt(r.sc):'–'}</td><td class="n">${r.has?fmt(r.gp):'–'}</td></tr>`).join('')||'<tr><td colspan="10" class="mute">কোনো পণ্য নেই।</td></tr>'}
+  <tfoot><tr><td colspan="6">সর্বমোট (সব পণ্য)</td><td class="n">${fmt(T('sold'))}</td><td class="n">${fmt(T('sv'))}</td><td class="n">${fmt(T('sc'))}</td><td class="n">${fmt(T('gp'))}</td></tr></tfoot></table></div>`;
 }
+const FX=['rent','sal','util','oth'],FXL=['দোকান ভাড়া','সেলসম্যান বেতন','বিদ্যুৎ/ইউটিলিটি','অন্যান্য খরচ'];
+const wq=(pid,f)=>(S.waste||[]).filter(x=>x.pid===pid&&f(x.date.slice(0,7))).reduce((a,x)=>a+x.qty,0);
+const wlOf=m=>(S.waste||[]).filter(x=>x.date.slice(0,7)===m).reduce((a,x)=>a+x.qty*x.cost,0);
+const vmsg=v=>v>0?'অডিটে বিক্রি বেশি দেখাচ্ছে: ক্যাশ/বাকির এন্ট্রি কম জমা হয়েছে, কিছু মাল কম দামে (অরেকর্ডকৃত ছাড়ে) বিক্রি হয়েছে, অথবা ঘাটতি আছে।':v<0?'ক্যাশ লগে বিক্রি বেশি: স্টক গণনা, মাল ফেরত বা নষ্ট মালের এন্ট্রি মিলিয়ে দেখুন।':'হিসাব মিলে গেছে।';
+function repNums(m){
+  const d=dsum(m),R=auditRows(m),sv=R.reduce((a,r)=>a+r.sv,0),sc=R.reduce((a,r)=>a+r.sc,0),wl=wlOf(m),gp=sv-sc-d.disc;
+  const f=S.fixed[m]||{},tf=FX.reduce((a,k)=>a+(+f[k]||0),0),net=gp-wl-tf,sales=d.cash+d.dig+d.dg+d.disc;
+  return{d,R,sv,sc,wl,gp,f,tf,net,sales,vr:sv-sales,miss:R.filter(r=>!r.has).length};
+}
+/* ---- PDF (প্রিন্ট ডায়ালগ → "Save as PDF") ---- */
+function printDoc(title,sub,body,land){
+  const css='@page{size:A4 '+(land?'landscape':'portrait')+';margin:14mm 12mm 16mm}*{box-sizing:border-box}body{font-family:"Hind Siliguri","Noto Sans Bengali","Kalpurush","Shonar Bangla","Nirmala UI",system-ui,sans-serif;font-size:12px;color:#111;line-height:1.5}h1{font-size:20px;margin:0}h2{font-size:14px;margin:16px 0 6px;border-bottom:1.5px solid #1f6f54;padding-bottom:3px;color:#1f6f54}.top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1f6f54;padding-bottom:8px;margin-bottom:6px}.mu{color:#555;font-size:11px}table{width:100%;border-collapse:collapse;margin:4px 0}th,td{border:1px solid #aaa;padding:4px 6px;text-align:left}th{background:#e6f2ec;font-size:11px}td.n,th.n{text-align:right}thead{display:table-header-group}tr{page-break-inside:avoid}tfoot td{font-weight:700;background:#f0f0f0}.big{font-size:15px;font-weight:700}.box{border:1.5px solid #333;padding:8px;margin:8px 0}.cnt{height:24px}.sig{display:flex;gap:30px;margin-top:28px}.sig div{flex:1;border-top:1px solid #333;padding-top:3px;font-size:11px}';
+  let fr=document.getElementById('pf');if(fr)fr.remove();
+  fr=document.createElement('iframe');fr.id='pf';fr.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0';document.body.appendChild(fr);
+  const dc=fr.contentWindow.document;dc.open();
+  dc.write('<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+'</style></head><body><div class="top"><div><h1>Avera Shop</h1><div class="mu">'+esc(title)+' — '+esc(sub)+'</div></div><div class="mu">তৈরির তারিখ: '+today+'</div></div>'+body+'</body></html>');dc.close();
+  const old=document.title;document.title='Avera-Shop-'+title+'-'+sub;
+  setTimeout(()=>{fr.contentWindow.focus();fr.contentWindow.print();document.title=old},500);
+}
+const tbl=(h,rows,foot)=>'<table><thead><tr>'+h.map(x=>'<th class="'+(x[1]?'n':'')+'">'+x[0]+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((c,i)=>'<td class="'+(h[i][1]?'n':'')+'">'+c+'</td>').join('')+'</tr>').join('')+'</tbody>'+(foot?'<tfoot><tr>'+foot.map((c,i)=>'<td class="'+(h[i][1]?'n':'')+'">'+c+'</td>').join('')+'</tr></tfoot>':'')+'</table>';
+const tk=n=>'৳ '+fmt(n);
+function pdfReport(){
+  const {d,sv,sc,wl,gp,f,tf,net,sales,vr,miss}=repNums(month);
+  const body=(miss?'<div class="box">সতর্কতা: '+fmt(miss)+'টি পণ্যের অবশিষ্ট স্টক বসানো হয়নি, তাই হিসাব অসম্পূর্ণ।</div>':'')+
+  '<h2>১. বিক্রি ও গ্রস লাভ</h2>'+tbl([['বিবরণ'],['টাকা',1]],[['মোট বিক্রি (স্টক অডিট, তালিকা দামে)',tk(sv)],['বাদ: ছাড় দেওয়া',tk(d.disc)],['মোট COGS (বিক্রিত পণ্যের ক্রয়মূল্য)',tk(sc)]],['গ্রস লাভ',tk(gp)])+
+  '<h2>২. মাসিক খরচ ও নিট লাভ</h2>'+tbl([['খাত'],['টাকা',1]],FX.map((k,i)=>[FXL[i],tk(f[k])]).concat([['নষ্ট/ভাঙা/মেয়াদোত্তীর্ণ ক্ষতি (ক্রয়মূল্যে)',tk(wl)]]),['মোট খরচ ও ক্ষতি',tk(tf+wl)])+
+  '<div class="box big">নিট লাভ = গ্রস লাভ − খরচ ও ক্ষতি = '+tk(net)+'</div>'+
+  '<h2>৩. ক্যাশ বনাম বিক্রির পার্থক্য (Variance)</h2>'+tbl([['বিবরণ'],['টাকা',1]],[['নগদ জমা',tk(d.cash)],['ডিজিটাল জমা',tk(d.dig)],['নতুন বাকি দেওয়া',tk(d.dg)],['ছাড় দেওয়া',tk(d.disc)],['ক্যাশ লগ অনুযায়ী মোট বিক্রি',tk(sales)],['অডিট অনুযায়ী মোট বিক্রি',tk(sv)]],['পার্থক্য (অডিট − লগ)',tk(vr)])+
+  '<div class="box">'+vmsg(vr)+'</div>';
+  printDoc('মাসিক রিপোর্ট',month,body);
+}
+function pdfCount(){
+  const L=filt().slice().sort((a,b)=>(a.cat+a.name).localeCompare(b.cat+b.name,'bn'));
+  if(!L.length){toast('কোনো পণ্য নেই');return}
+  const body=tbl([['ক্রম',1],['আইডি'],['পণ্যের নাম'],['ক্যাটাগরি'],['একক'],['বাস্তব অবশিষ্ট স্টক'],['মন্তব্য']],L.map((p,i)=>[fmt(i+1),esc(p.id),esc(p.name),esc(p.cat),esc(p.unit),'<div class="cnt"></div>','']))+
+  '<div class="sig"><div>গণনাকারীর নাম ও স্বাক্ষর</div><div>যাচাইকারীর নাম ও স্বাক্ষর</div><div>তারিখ</div></div>';
+  printDoc('Stock Count Sheet',month,body);
+}
+function pdfAudit(){
+  const n=repNums(month),R=n.R.filter(r=>(!cat||r.p.cat===cat)&&(!q||(r.p.name+r.p.id).toLowerCase().includes(q.toLowerCase()))),T=k=>n.R.reduce((a,r)=>a+r[k],0);
+  const WL=(S.waste||[]).filter(x=>x.date.slice(0,7)===month);
+  const body='<div class="box">মোট বিক্রয়মূল্য '+tk(n.sv)+' · COGS '+tk(n.sc)+' · ছাড় '+tk(n.d.disc)+' · গ্রস লাভ '+tk(n.gp)+' · নষ্ট/ক্ষতি '+tk(n.wl)+(n.miss?' · স্টক বসানো হয়নি: '+fmt(n.miss)+'টি পণ্য':'')+'</div>'+
+  tbl([['ক্রম',1],['পণ্য'],['শুরু',1],['কেনা',1],['নষ্ট',1],['লভ্য',1],['অবশিষ্ট',1],['বিক্রিত',1],['বিক্রয়মূল্য',1],['COGS',1],['গ্রস লাভ',1]],R.map((r,i)=>[fmt(i+1),esc(r.p.name),fmt(r.op),fmt(r.add),fmt(r.ws),fmt(r.av),r.has?fmt(r.c):'—',r.has?fmt(r.sold):'—',r.has?fmt(r.sv):'—',r.has?fmt(r.sc):'—',r.has?fmt(r.gp):'—']),['','সর্বমোট (সব পণ্য)','','','','','',fmt(T('sold')),fmt(T('sv')),fmt(T('sc')),fmt(T('gp'))])+
+  (WL.length?'<h2>নষ্ট/ভাঙা/মেয়াদোত্তীর্ণ পণ্য</h2>'+tbl([['তারিখ'],['পণ্য'],['কারণ'],['পরিমাণ',1],['ক্ষতি (৳)',1]],WL.map(x=>[x.date,esc((prod(x.pid)||{name:x.pid}).name),esc(x.reason),fmt(x.qty),fmt(x.qty*x.cost)]),['','','মোট','',fmt(n.wl)]):'');
+  printDoc('স্টক অডিট রিপোর্ট',month,body,true);
+}
+function pdfDaily(){
+  const L=S.daily.filter(x=>x.date.slice(0,7)===month).sort((a,b)=>a.date.localeCompare(b.date));
+  if(!L.length){toast('এই মাসে কোনো এন্ট্রি নেই');return}
+  const t=k=>L.reduce((a,x)=>a+(+x[k]||0),0),net=x=>(+x.cash||0)+(+x.dig||0)+(+x.dc||0)-(+x.ex||0);
+  const body=tbl([['তারিখ'],['সেলসম্যান'],['নগদ',1],['ডিজিটাল',1],['নতুন বাকি',1],['বাকি আদায়',1],['ছাড়',1],['খরচ',1],['খরচের বিবরণ'],['নেট জমা',1]],L.map(x=>[x.date,esc(x.who),fmt(x.cash),fmt(x.dig),fmt(x.dg),fmt(x.dc),fmt(x.disc),fmt(x.ex),esc(x.note),fmt(net(x))]),['','মোট',fmt(t('cash')),fmt(t('dig')),fmt(t('dg')),fmt(t('dc')),fmt(t('disc')),fmt(t('ex')),'',fmt(L.reduce((a,x)=>a+net(x),0))])+
+  '<div class="box">মোট নেট ক্যাশ জমা = নগদ + ডিজিটাল + পুরোনো বাকি আদায় − খরচ = <b>'+tk(L.reduce((a,x)=>a+net(x),0))+'</b> ('+fmt(L.length)+' দিনের এন্ট্রি)</div>';
+  printDoc('দৈনিক লেনদেন সামারি',month,body,true);
+}
+/* ---- নষ্ট / ভাঙা / মেয়াদোত্তীর্ণ ---- */
+const REASONS=['নষ্ট','ভাঙা','মেয়াদোত্তীর্ণ','অন্যান্য'];
+function vW(){
+  const L=(S.waste||[]).filter(x=>x.date.slice(0,7)===month).sort((a,b)=>b.date.localeCompare(a.date));
+  return `<div class="card"><h2>নষ্ট / ভাঙা / মেয়াদোত্তীর্ণ পণ্য</h2>${S.products.length?`<div class="grid">
+  <label>তারিখ<input id="wd" type="date" value="${today}"></label>
+  <label>পণ্য (নাম বা ID লিখুন)<input id="wp" list="pw" autocomplete="off"></label><datalist id="pw">${S.products.map(p=>`<option value="${esc(p.name)} | ${p.id}">`).join('')}</datalist>
+  <label>পরিমাণ<input id="wqty" type="number" step="any"></label>
+  <label>কারণ<select id="wr">${REASONS.map(r=>`<option>${r}</option>`).join('')}</select></label>
+  <label>বিবরণ<input id="wn"></label></div>
+  <div class="row"><button class="b" onclick="saveW()">যোগ করুন</button></div>
+  <p class="mute">এন্ট্রি দিলে পণ্যের স্টক কমবে, কিন্তু এটা বিক্রি হিসেবে ধরা হবে না। ক্ষতি ক্রয়মূল্যে আলাদা লাইনে নিট লাভ থেকে বাদ যাবে। মাসশেষে স্টক গোনার আগে এন্ট্রি দিন এবং নষ্ট মাল বাদ দিয়ে গুনুন।</p>`:'<p class="mute">আগে পণ্য যোগ করুন।</p>'}</div>
+  <div class="card"><div class="grid"><label>মাস<input type="month" value="${month}" onchange="month=this.value;keep(()=>{})"></label></div>
+  <div class="sc"><table><tr><th>তারিখ</th><th>পণ্য</th><th>কারণ</th><th class="n">পরিমাণ</th><th class="n">ক্ষতি (৳)</th><th>বিবরণ</th><th></th></tr>
+  ${L.map(x=>`<tr><td>${x.date}</td><td>${esc((prod(x.pid)||{name:x.pid}).name)}</td><td>${x.reason}</td><td class="n">${fmt(x.qty)}</td><td class="n">${fmt(x.qty*x.cost)}</td><td>${esc(x.note)}</td><td><button class="g r" onclick="delW('${x.id}')">ডিলিট</button></td></tr>`).join('')||'<tr><td colspan="7" class="mute">এই মাসে কোনো এন্ট্রি নেই।</td></tr>'}
+  </table></div><div class="kv t"><span>মাসের মোট ক্ষতি</span><span>৳ ${fmt(wlOf(month))}</span></div></div>`;
+}
+function saveW(){
+  const p=fp(v('wp')),qty=+v('wqty');
+  if(!p){toast('তালিকা থেকে পণ্য বেছে নিন');return}
+  if(!(qty>0)){toast('পরিমাণ দিন');return}
+  S.waste.push({id:'w'+Date.now(),date:v('wd')||today,pid:p.id,qty,cost:+p.buy||0,reason:v('wr'),note:v('wn')});
+  recalc(p);if(save()){render();toast(p.name+': স্টক কমে '+fmt(p.stock)+' হয়েছে')}
+}
+function delW(id){ask('এই নষ্ট-এন্ট্রি ডিলিট করবেন?',()=>{const x=S.waste.find(a=>a.id===id);S.waste=S.waste.filter(a=>a.id!==id);const p=prod(x.pid);if(p)recalc(p);save();render()})}
 const nextM=m=>{let y=+m.slice(0,4),mo=+m.slice(5)+1;if(mo>12){mo=1;y++}return y+'-'+String(mo).padStart(2,'0')};
 function fillHist(){
   const cur=today.slice(0,7),ms=[...Object.keys(S.hist||{}),...S.purchases.map(x=>x.date.slice(0,7))].filter(m=>m<cur).sort();
@@ -279,7 +359,7 @@ function fillHist(){
     let m=ms[0],n=0;
     while(m<cur){
       S.audit[m]=S.audit[m]||{};
-      S.products.forEach(p=>{if(S.audit[m][p.id]===undefined){S.audit[m][p.id]=Math.round(((+p.init||0)+bought(p.id,x=>x<=m)-hq(p.id,x=>x<=m))*1000)/1000;n++}});
+      S.products.forEach(p=>{if(S.audit[m][p.id]===undefined){S.audit[m][p.id]=Math.round(((+p.init||0)+bought(p.id,x=>x<=m)-hq(p.id,x=>x<=m)-wq(p.id,x=>x<=m))*1000)/1000;n++}});
       m=nextM(m);
     }
     S.products.forEach(recalc);save();render();toast(n+'টি স্টক সংখ্যা ইতিহাস থেকে বসেছে। এখন আগের মাস বেছে অডিট ও রিপোর্ট দেখুন');
@@ -293,11 +373,8 @@ function setC(id,val){
 
 /* ৫. রিপোর্ট */
 function vR(){
-  const d=dsum(month),R=auditRows(month),sv=R.reduce((a,r)=>a+r.sv,0),sc=R.reduce((a,r)=>a+r.sc,0),gp=sv-sc-d.disc;
-  const f=S.fixed[month]||{},F=['rent','sal','util','oth'],FL=['দোকান ভাড়া','সেলসম্যান বেতন','বিদ্যুৎ/ইউটিলিটি','অন্যান্য খরচ'];
-  const tf=F.reduce((a,k)=>a+(+f[k]||0),0),net=gp-tf,sales=d.cash+d.dig+d.dg+d.disc,coll=d.cash+d.dig,vr=sv-sales;
-  const miss=R.filter(r=>!r.has).length;
-  return `<div class="card"><h2>মাসিক লাভ ও রিকনসিলিয়েশন</h2><label>মাস<input type="month" value="${month}" onchange="month=this.value;keep(()=>{})"></label>
+  const {d,R,sv,sc,wl,gp,f,tf,net,sales,vr,miss}=repNums(month),F=FX,FL=FXL,coll=d.cash+d.dig;
+  return `<div class="card"><h2>মাসিক লাভ ও রিকনসিলিয়েশন</h2><div class="row"><button class="b" onclick="pdfReport()">মাসিক রিপোর্ট PDF ডাউনলোড</button></div><label>মাস<input type="month" value="${month}" onchange="month=this.value;keep(()=>{})"></label>
   ${miss?`<p class="mute">${fmt(miss)}টি পণ্যের অবশিষ্ট স্টক এখনো বসানো হয়নি, তাই হিসাব অসম্পূর্ণ হতে পারে।</p>`:''}</div>
   <div class="card"><h2>স্টক অডিট থেকে লাভ</h2>
   <div class="kv"><span>মোট বিক্রয়মূল্য</span><span>৳ ${fmt(sv)}</span></div>
@@ -306,11 +383,12 @@ function vR(){
   <div class="kv t"><span>গ্রস লাভ</span><span class="${cls(gp)}">৳ ${fmt(gp)}</span></div></div>
   <div class="card"><h2>মাসিক খরচ</h2><div class="grid">${F.map((k,i)=>`<label>${FL[i]}<input type="number" step="any" value="${f[k]??''}" onchange="setF('${k}',this.value)"></label>`).join('')}</div>
   <div class="kv"><span>মোট মাসিক খরচ</span><span>৳ ${fmt(tf)}</span></div>
-  <div class="kv t"><span>নিট লাভ</span><span class="${cls(net)}">৳ ${fmt(net)}</span></div></div>
+  <div class="kv"><span>নষ্ট/ভাঙা/মেয়াদোত্তীর্ণ ক্ষতি (ক্রয়মূল্যে, বিক্রি নয়)</span><span>৳ ${fmt(wl)}</span></div>
+  <div class="kv t"><span>নিট লাভ (গ্রস লাভ − খরচ − ক্ষতি)</span><span class="${cls(net)}">৳ ${fmt(net)}</span></div></div>
   ${(()=>{
   const hasLog=S.daily.some(x=>x.date.slice(0,7)===month),hv=S.hist&&S.hist[month]?Object.values(S.hist[month]).reduce((a,h)=>a+h.v,0):null;
   const real=hasLog?d.cash+d.dig+d.dg:hv;if(real===null)return '';
-  const rg=real-sc,rn=rg-tf,gap=sv-real;
+  const rg=real-sc,rn=rg-wl-tf,gap=sv-real;
   return `<div class="card"><h2>বাস্তব লাভ (আসলে পাওয়া টাকা ভিত্তিক)</h2>
   <div class="kv"><span>বাস্তব বিক্রি (${hasLog?'দৈনিক ক্যাশ লগ: নগদ + ডিজিটাল + নতুন বাকি':'Avera Mart-এর রেকর্ড'})</span><span>৳ ${fmt(real)}</span></div>
   <div class="kv"><span>মোট COGS</span><span>৳ ${fmt(sc)}</span></div>
@@ -327,8 +405,11 @@ function vR(){
   <div class="kv"><span>লগ অনুযায়ী মোট বিক্রি (নগদ + ডিজিটাল + নতুন বাকি + ছাড়)</span><span>৳ ${fmt(sales)}</span></div>
   <div class="kv"><span>অডিট অনুযায়ী মোট বিক্রি</span><span>৳ ${fmt(sv)}</span></div>
   ${S.hist&&S.hist[month]?`<div class="kv"><span>Avera Mart-এ রেকর্ড করা বিক্রি (ইতিহাস)</span><span>৳ ${fmt(Object.values(S.hist[month]).reduce((a,h)=>a+h.v,0))}</span></div>`:''}
-  <div class="kv t"><span>পার্থক্য (অডিট − লগ)</span><span class="${vr>0?'neg':'pos'}">৳ ${fmt(vr)}</span></div>
-  <p class="mute">${vr>0?'অডিটে বিক্রি বেশি দেখাচ্ছে: ক্যাশ বা বাকির এন্ট্রি কম জমা হয়ে থাকতে পারে।':vr<0?'লগে বিক্রি বেশি: স্টক গণনা বা মাল ফেরত/নষ্টের হিসাব মিলিয়ে দেখুন।':'হিসাব মিলে গেছে।'} এই মাসে পুরোনো বাকি আদায় ৳ ${fmt(d.dc)} এবং দৈনিক খরচ ৳ ${fmt(d.ex)}; এগুলো বিক্রির তুলনায় ধরা হয়নি। নগদ+ডিজিটাল মোট ৳ ${fmt(coll)}।</p></div>`;
+  <div style="border:2px solid ${vr===0?'var(--good)':'var(--bad)'};border-radius:10px;padding:12px;margin:10px 0">
+  <div class="mute">পার্থক্য (Variance) = অডিট অনুযায়ী মোট বিক্রি − ক্যাশ লগ অনুযায়ী মোট বিক্রি</div>
+  <div style="font-size:26px;font-weight:700" class="${vr===0?'pos':'neg'}">৳ ${fmt(vr)}${sv?` <span style="font-size:15px">(${fmt(vr/sv*100)}%)</span>`:''}</div>
+  <div>${vmsg(vr)}</div></div>
+  <p class="mute">নষ্ট/ভাঙা/মেয়াদোত্তীর্ণ মাল এই পার্থক্যে ধরা হয় না (সেগুলো বিক্রি নয়)। পুরোনো বাকি আদায় ৳ ${fmt(d.dc)} ও দৈনিক খরচ ৳ ${fmt(d.ex)} বিক্রির তুলনায় ধরা হয়নি। নগদ + ডিজিটাল মোট ৳ ${fmt(coll)}।</p></div>`;
 }
 function setF(k,val){S.fixed[month]=S.fixed[month]||{};S.fixed[month][k]=+val||0;save();keep(()=>{})}
 let CF='',CT='';
